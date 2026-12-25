@@ -15,6 +15,7 @@ export type AudioRole =
   | 'entrance'
   | 'exit'
   | 'award'
+  | 'graduationSong'
   | `custom:${string}`;
 
 export type AudioAsset = {

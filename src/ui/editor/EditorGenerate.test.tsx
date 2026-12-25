@@ -88,6 +88,27 @@ describe('편집기의 AI 생성', () => {
     expect(screen.getByText('개식사')).toBeInTheDocument();
   });
 
+  it('기다리는 동안 고친 멘트와 지운 순서를 되살리거나 덮지 않는다', async () => {
+    const user = userEvent.setup();
+    const event = await renderEditor();
+    let answer: (value: unknown) => void = () => undefined;
+    generateScripts.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await user.click(await screen.findByRole('button', { name: 'AI로 멘트 채우기' }));
+
+    const card = await screen.findByTestId(`card-${event.segments[0].id}`);
+    await user.click(within(card).getByRole('button', { name: '펼치기' }));
+    await user.type(within(card).getByLabelText('사회자 멘트'), '내가 쓴 말');
+    const second = screen.getByTestId(`card-${event.segments[1].id}`);
+    await user.click(within(second).getByRole('button', { name: '삭제' }));
+
+    answer(event.segments.map((segment) => ({ ...segment, script: 'AI 멘트' })));
+    const third = screen.getByTestId(`card-${event.segments[2].id}`);
+    await user.click(within(third).getByRole('button', { name: '펼치기' }));
+    expect(await within(third).findByDisplayValue('AI 멘트')).toBeInTheDocument();
+    expect(within(card).getByLabelText('사회자 멘트')).toHaveValue('내가 쓴 말');
+    expect(screen.queryByTestId(`card-${event.segments[1].id}`)).not.toBeInTheDocument();
+  });
+
   it('순서 하나만 다시 생성한다', async () => {
     const user = userEvent.setup();
     const event = await renderEditor();

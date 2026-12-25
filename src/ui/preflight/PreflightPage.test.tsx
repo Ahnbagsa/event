@@ -99,4 +99,19 @@ describe('PreflightPage', () => {
     await renderPreflight(createEventFromTemplate('semester-opening', init));
     expect(await screen.findByTestId('total-time')).toHaveTextContent('분');
   });
+
+  it('음원을 쓰지 않는 행사는 소리 확인 없이 시작할 수 있다', async () => {
+    const event = createEventFromTemplate('semester-opening', init);
+    await renderPreflight({ ...event, segments: [event.segments[0]] });
+    expect(await screen.findByRole('button', { name: '진행 시작' })).toBeEnabled();
+  });
+
+  it('없는 행사면 불러오는 중에 멈추지 않는다', async () => {
+    render(
+      <MemoryRouter initialEntries={['/event/없음/preflight']}>
+        <Routes><Route path="/event/:eventId/preflight" element={<PreflightPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/찾을 수 없습니다/)).toBeInTheDocument();
+  });
 });

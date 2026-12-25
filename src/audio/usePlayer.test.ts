@@ -124,4 +124,18 @@ describe('usePlayer', () => {
       await expect(result.current.enterFullscreen()).resolves.toBe(false);
     });
   });
+
+  it.each([['NotAllowedError', true], ['AbortError', false]])(
+    '재생이 %s로 거절되면 실패 표시는 %s',
+    async (name, expected) => {
+      const spy = vi.spyOn(HTMLMediaElement.prototype, 'play')
+        .mockRejectedValue(new DOMException('', name));
+      const mp3 = asset('audio/mpeg');
+      const { result } = renderHook(() => usePlayer(mp3));
+      await act(() => result.current.play());
+      expect(result.current.failed).toBe(expected);
+      expect(result.current.status).toBe('ready');
+      spy.mockRestore();
+    },
+  );
 });

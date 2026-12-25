@@ -33,6 +33,8 @@ export function buildOutlineInstruction(profile: SchoolProfile | null): string {
     '- audio: 음원을 트는 순서 (애국가 제창, 교가 제창, 국기에 대한 경례)',
     '- timer: 정해진 시간 동안 진행하는 순서 (묵념)',
     '- address: 다른 사람이 말하는 순서 (학교장 말씀, 전달 사항)',
+    '계획서에 "국민의례"로만 적혀 있으면 국기에 대한 경례(audio), 애국가 제창(audio), 순국선열 및 호국영령에 대한 묵념(timer) 세 순서로 나누세요.',
+    '날짜(date)는 2026-03-02처럼 YYYY-MM-DD로 쓰고, 계획서에 없으면 비워 두세요.',
     '',
     '학교 정보',
     describeProfile(profile),

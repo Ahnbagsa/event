@@ -5,8 +5,15 @@ import SegmentAudio from './SegmentAudio';
 import { STANDARD_ROLES, roleLabel } from '../../audio/roles';
 import { formatDuration } from '../../lib/format';
 import { estimateSegmentSeconds } from '../../domain/timeEstimator';
-import type { AudioAsset, AudioRole, Segment } from '../../types';
+import type { AudioAsset, AudioRole, Segment, SegmentKind } from '../../types';
 import type { LibraryTrack } from '../../media/library';
+
+const KINDS: { value: SegmentKind; label: string }[] = [
+  { value: 'speech', label: '멘트만' },
+  { value: 'audio', label: '음원 재생' },
+  { value: 'timer', label: '묵념 등 시간 재기' },
+  { value: 'address', label: '다른 사람의 말씀' },
+];
 
 type Props = {
   segment: Segment;
@@ -86,6 +93,20 @@ export default function SegmentCard({
             value={segment.script}
             onChange={(script) => onChange({ script })}
           />
+
+          <div>
+            <label className="block text-sm font-medium" htmlFor={`kind-${segment.id}`}>진행 종류</label>
+            <select
+              id={`kind-${segment.id}`}
+              className="rounded-xl border border-line px-2 py-1"
+              value={segment.kind}
+              onChange={(e) => onChange({ kind: e.target.value as SegmentKind })}
+            >
+              {KINDS.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
 
           <div>
             <label className="block text-sm font-medium" htmlFor={`role-${segment.id}`}>연결 음원</label>

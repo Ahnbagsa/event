@@ -5,6 +5,7 @@ import SettingsPage from './settings/SettingsPage';
 import EditorPage from './editor/EditorPage';
 import PreflightPage from './preflight/PreflightPage';
 import RunPage from './run/RunPage';
+import PrintPage from './print/PrintPage';
 import ImportPage from './share/ImportPage';
 import ImportPlanPage from './wizard/ImportPlanPage';
 import OutlineReviewPage from './wizard/OutlineReviewPage';
@@ -21,6 +22,7 @@ export default function App() {
       <Route path="/event/:eventId/edit" element={<EditorPage />} />
       <Route path="/event/:eventId/preflight" element={<PreflightPage />} />
       <Route path="/event/:eventId/run" element={<RunPage />} />
+      <Route path="/event/:eventId/print" element={<PrintPage />} />
     </Routes>
   );
 }

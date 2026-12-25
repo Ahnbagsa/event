@@ -118,4 +118,17 @@ describe('순서마다 다른 음원을 쓸 때', () => {
     const assets = assetsFor(['pledge', 'silence', 'schoolSong']);
     expect(checkReadiness(event, assets).missingAudioRoles).toEqual(['anthem']);
   });
+
+  it('다른 음원으로 대신 나가면 알려 준다', () => {
+    const event = eventPickingAnthem('lib:이기기에없음');
+    const assets = [
+      ...assetsFor(['pledge', 'silence', 'schoolSong']),
+      anthemAsset('lib:다른것', true),
+    ];
+    expect(checkReadiness(event, assets).warnings.join()).toContain('「lib:다른것」');
+  });
+
+  it('순서가 없으면 통과하지 못한다', () => {
+    expect(checkReadiness(createEventFromTemplate('blank', init), []).ok).toBe(false);
+  });
 });

@@ -146,3 +146,9 @@ body {
    이것은 반대로 레이어 밖에 두어야 한다. 같이 붙는 p-3의 padding-bottom을
    확실히 이겨야 하기 때문이다. */
 .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+
+/* 종이에는 번진 바탕색을 찍지 않는다. */
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body { background: #FFFFFF; }
+}

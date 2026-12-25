@@ -22,7 +22,7 @@ describe('NewEventPage', () => {
   it('개학식 템플릿을 고를 수 있다', async () => {
     renderPage();
     expect(await screen.findByLabelText('행사 종류')).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: '개학식 · 방학식' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '개학식 · 방학식 · 종업식' })).toBeInTheDocument();
   });
 
   it('대면과 방송을 고를 수 있다', async () => {

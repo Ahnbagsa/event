@@ -1,5 +1,6 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
 import { newId } from '../lib/id';
+import { toEvent } from '../domain/eventShape';
 import type {
   AudioRole,
   EventAudience,
@@ -19,6 +20,7 @@ const TONES: EventTone[] = ['formal', 'warm', 'concise'];
 const KINDS: SegmentKind[] = ['speech', 'audio', 'timer', 'address'];
 const ROLES: AudioRole[] = [
   'pledge', 'anthem', 'silence', 'schoolSong', 'entrance', 'exit', 'award',
+  'graduationSong',
 ];
 
 const FAILURE = '시나리오를 읽을 수 없습니다. 링크가 잘린 것 같습니다.';
@@ -144,17 +146,6 @@ function unpackV2(packed: unknown[]): EventCeremony {
   };
 }
 
-// 계획서 2에서 쓰던 형식. 이미 내보낸 링크가 있으므로 계속 읽을 수 있어야 한다.
-function looksLikeV1(value: unknown): value is EventCeremony {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.title === 'string' &&
-    Array.isArray(candidate.segments)
-  );
-}
-
 export function decodeScenario(payload: string): EventCeremony {
   const failure = new Error(FAILURE);
   if (payload === '') throw failure;
@@ -170,7 +161,9 @@ export function decodeScenario(payload: string): EventCeremony {
   }
 
   if (Array.isArray(parsed) && parsed[0] === 2) return unpackV2(parsed);
-  if (looksLikeV1(parsed)) return parsed;
+  // 계획서 2에서 쓰던 형식(v1). 이미 내보낸 링크가 있으므로 계속 읽을 수 있어야 한다.
+  const v1 = toEvent(parsed);
+  if (v1 !== null) return v1;
   throw failure;
 }
 

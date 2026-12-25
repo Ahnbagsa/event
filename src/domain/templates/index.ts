@@ -1,5 +1,5 @@
 import { newId } from '../../lib/id';
-import { semesterOpeningSeeds, standardExtraSeeds, type SegmentSeed } from './semesterOpening';
+import { entranceSeeds, graduationSeeds, semesterOpeningSeeds, standardExtraSeeds, type SegmentSeed } from './semesterOpening';
 import type {
   EventAudience,
   EventCeremony,
@@ -26,7 +26,9 @@ export type EventInit = {
 };
 
 export const TEMPLATES: CeremonyTemplate[] = [
-  { id: 'semester-opening', label: '개학식 · 방학식', seeds: semesterOpeningSeeds },
+  { id: 'semester-opening', label: '개학식 · 방학식 · 종업식', seeds: semesterOpeningSeeds },
+  { id: 'graduation', label: '졸업식', seeds: graduationSeeds },
+  { id: 'entrance', label: '입학식', seeds: entranceSeeds },
   { id: 'blank', label: '빈 행사 (직접 구성)', seeds: [] },
 ];
 

@@ -19,8 +19,7 @@ function seed(partial: Partial<SegmentSeed> & { name: string; kind: Segment['kin
   };
 }
 
-export const semesterOpeningSeeds: SegmentSeed[] = [
-  seed({ name: '개식사', kind: 'speech' }),
+const nationalRites: SegmentSeed[] = [
   seed({
     name: '국기에 대한 경례',
     kind: 'audio',
@@ -42,7 +41,39 @@ export const semesterOpeningSeeds: SegmentSeed[] = [
     audioRole: 'silence',
     timerSec: 60,
   }),
+];
+
+export const semesterOpeningSeeds: SegmentSeed[] = [
+  seed({ name: '개식사', kind: 'speech' }),
+  ...nationalRites,
   seed({ name: '학교장 말씀', kind: 'address', manualDurationSec: 180 }),
+  seed({ name: '교가 제창', kind: 'audio', audioRole: 'schoolSong' }),
+  seed({ name: '폐식사', kind: 'speech' }),
+];
+
+export const graduationSeeds: SegmentSeed[] = [
+  seed({ name: '졸업생 입장', kind: 'audio', audioRole: 'entrance' }),
+  seed({ name: '개식사', kind: 'speech' }),
+  ...nationalRites,
+  seed({ name: '학사 보고', kind: 'address', manualDurationSec: 120, note: '보통 교감 또는 교무부장' }),
+  seed({ name: '졸업장 수여', kind: 'address', manualDurationSec: 600, note: '졸업생 수에 맞춰 시간을 고치세요.' }),
+  seed({ name: '상장 수여', kind: 'audio', audioRole: 'award' }),
+  seed({ name: '학교장 말씀', kind: 'address', manualDurationSec: 180 }),
+  seed({ name: '재학생 송사', kind: 'address', manualDurationSec: 120 }),
+  seed({ name: '졸업생 답사', kind: 'address', manualDurationSec: 120 }),
+  seed({ name: '졸업식 노래', kind: 'audio', audioRole: 'graduationSong' }),
+  seed({ name: '교가 제창', kind: 'audio', audioRole: 'schoolSong' }),
+  seed({ name: '폐식사', kind: 'speech' }),
+];
+
+export const entranceSeeds: SegmentSeed[] = [
+  seed({ name: '신입생 입장', kind: 'audio', audioRole: 'entrance' }),
+  seed({ name: '개식사', kind: 'speech' }),
+  ...nationalRites,
+  seed({ name: '입학 허가 선언', kind: 'address', manualDurationSec: 60 }),
+  seed({ name: '학교장 말씀', kind: 'address', manualDurationSec: 180 }),
+  seed({ name: '담임 선생님 소개', kind: 'address', manualDurationSec: 120 }),
+  seed({ name: '재학생 환영 인사', kind: 'address', manualDurationSec: 120 }),
   seed({ name: '교가 제창', kind: 'audio', audioRole: 'schoolSong' }),
   seed({ name: '폐식사', kind: 'speech' }),
 ];

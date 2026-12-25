@@ -97,4 +97,20 @@ describe('AudioController', () => {
 
     expect(media.volume).toBe(0.5);
   });
+
+  it('줄이는 도중에 다시 재생하면 멈추지 않고 음량이 돌아온다', async () => {
+    vi.useFakeTimers();
+    const media = { volume: 1, currentTime: 30, play: vi.fn(async () => undefined), pause: vi.fn() };
+    const controller = new AudioController(media);
+    const fading = controller.fadeOut(3);
+    vi.advanceTimersByTime(1000);
+    await controller.play();
+    vi.advanceTimersByTime(5000);
+
+    expect(await fading).toBe(false);
+    expect(media.pause).not.toHaveBeenCalled();
+    expect(media.currentTime).toBe(30);
+    expect(media.volume).toBe(1);
+    vi.useRealTimers();
+  });
 });

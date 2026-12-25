@@ -137,4 +137,31 @@ describe('EditorPage', () => {
     await user.click(toggle);
     expect(screen.queryByRole('button', { name: '전달 사항' })).not.toBeInTheDocument();
   });
+
+  it('저장을 누르지 않고 떠나도 고친 멘트가 남는다', async () => {
+    const user = userEvent.setup();
+    const event = createEventFromTemplate('semester-opening', init);
+    await putEvent(event);
+    const { unmount } = render(
+      <MemoryRouter initialEntries={[`/event/${event.id}/edit`]}>
+        <Routes><Route path="/event/:eventId/edit" element={<EditorPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    const card = await screen.findByTestId(`card-${event.segments[0].id}`);
+    await user.click(within(card).getByRole('button', { name: '펼치기' }));
+    await user.type(within(card).getByLabelText('사회자 멘트'), '안녕');
+    unmount();
+    await waitFor(async () => {
+      expect((await getEvent(event.id))?.segments[0].script).toBe('안녕');
+    });
+  });
+
+  it('잘못 지운 순서를 되돌린다', async () => {
+    const user = userEvent.setup();
+    const event = await renderEditor();
+    const card = await screen.findByTestId(`card-${event.segments[0].id}`);
+    await user.click(within(card).getByRole('button', { name: '삭제' }));
+    await user.click(screen.getByRole('button', { name: '방금 한 일 되돌리기' }));
+    expect(screen.getAllByTestId('segment-name')[0]).toHaveTextContent('개식사');
+  });
 });

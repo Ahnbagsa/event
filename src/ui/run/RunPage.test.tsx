@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { clearDb } from '../../db/testUtils';
@@ -13,6 +13,7 @@ import RunPage from './RunPage';
 
 const play = vi.fn(() => Promise.resolve());
 const pause = vi.fn();
+const restart = vi.fn(() => Promise.resolve());
 const enterFullscreen = vi.fn(() => Promise.resolve(true));
 const mountVideo = vi.fn();
 
@@ -31,7 +32,7 @@ vi.mock('../../audio/usePlayer', () => ({
     enterFullscreen,
     play,
     pause,
-    restart: () => Promise.resolve(),
+    restart,
     fadeOut: () => Promise.resolve(),
     setVolume: () => undefined,
   }),
@@ -99,6 +100,7 @@ describe('RunPage', () => {
     await clearDb();
     play.mockClear();
     pause.mockClear();
+    restart.mockClear();
     enterFullscreen.mockClear();
     playing.kind = 'audio';
   });
@@ -275,5 +277,45 @@ describe('RunPage', () => {
     for (let i = 0; i < 7; i += 1) await user.click(next);
 
     expect(await screen.findByText('행사가 끝났습니다')).toBeInTheDocument();
+  });
+
+  it('바로 재생을 켠 순서에 들어서면 한 번 재생한다', async () => {
+    const user = userEvent.setup();
+    const event = await seedEvent();
+    event.segments[1].autoPlay = true;
+    await putEvent(event);
+    mount(event);
+    const next = await screen.findByRole('button', { name: '다음' });
+    expect(restart).not.toHaveBeenCalled();
+    await user.click(next);
+    expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it('잠그면 목록으로도 넘어가지 않는다', async () => {
+    const user = userEvent.setup();
+    await renderRun();
+    await user.click(await screen.findByRole('button', { name: '화면 잠금' }));
+    await user.click(screen.getByRole('button', { name: '목록' }));
+    await user.click(screen.getByRole('button', { name: /교가 제창/ }));
+    expect(screen.getByTestId('position')).toHaveTextContent('1 / 7');
+  });
+
+  it('묵념 시간은 시작을 눌러야 흐른다', async () => {
+    const user = userEvent.setup();
+    await renderRun();
+    const next = await screen.findByRole('button', { name: '다음' });
+    for (let i = 0; i < 3; i += 1) await user.click(next);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(screen.getByText('1분')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '재생' }));
+    expect(await screen.findByText('59초', {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('발표용 리모컨으로 넘기고, 꾹 눌러도 한 번만 넘어간다', async () => {
+    await renderRun();
+    await screen.findByTestId('position');
+    fireEvent.keyDown(window, { key: 'PageDown' });
+    fireEvent.keyDown(window, { key: 'PageDown', repeat: true });
+    expect(await screen.findByTestId('position')).toHaveTextContent('2 / 7');
   });
 });

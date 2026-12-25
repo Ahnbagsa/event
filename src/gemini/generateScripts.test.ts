@@ -114,4 +114,14 @@ describe('regenerateOne', () => {
       '순서를 찾을 수 없습니다.',
     );
   });
+
+  it('앞뒤 순서까지 써서 보내도 부탁한 순서만 바꾼다', async () => {
+    const event = createEventFromTemplate('semester-opening', init);
+    generateTextMock.mockResolvedValueOnce({
+      text: JSON.stringify({ segments: event.segments.map((s) => ({ id: s.id, script: '새 멘트' })) }),
+      modelUsed: 'm', modelChanged: false,
+    });
+    const updated = await regenerateOne(event, event.segments[3].id, null, {} as ClientDeps);
+    expect(updated.filter((s) => s.script === '새 멘트').map((s) => s.id)).toEqual([event.segments[3].id]);
+  });
 });

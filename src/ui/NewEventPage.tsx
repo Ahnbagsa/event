@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { TEMPLATES, createEventFromTemplate } from '../domain/templates';
 import { putEvent } from '../db/eventRepo';
+import { getProfile } from '../db/profileRepo';
+import { todayLocal } from '../lib/format';
+import { withStandardScripts } from '../domain/templates/standardScripts';
 import type { EventAudience, EventMode, EventTone } from '../types';
 
 const AUDIENCES: { value: EventAudience; label: string }[] = [
@@ -21,7 +24,7 @@ export default function NewEventPage() {
   const navigate = useNavigate();
   const [templateId, setTemplateId] = useState('semester-opening');
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayLocal());
   const [place, setPlace] = useState('강당');
   const [mode, setMode] = useState<EventMode>('inPerson');
   const [audience, setAudience] = useState<EventAudience>('all');
@@ -46,7 +49,8 @@ export default function NewEventPage() {
       tone,
       targetMinutes: targetMinutes === '' ? null : Number(targetMinutes),
     });
-    await putEvent(event);
+    // 백지로 시작하지 않게 표준 멘트를 넣어 둔다. AI 키가 없어도 바로 고쳐 쓸 수 있다.
+    await putEvent(withStandardScripts(event, await getProfile()));
     navigate(`/event/${event.id}/edit`);
   }
 

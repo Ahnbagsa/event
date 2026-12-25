@@ -5,7 +5,8 @@ import Onboarding from './onboarding/Onboarding';
 import AnbaksaMark from './kit/AnbaksaMark';
 import Card from './kit/Card';
 import ShareButton from './share/ShareButton';
-import { deleteEvent, listEvents } from '../db/eventRepo';
+import { newId } from '../lib/id';
+import { deleteEvent, listEvents, putEvent } from '../db/eventRepo';
 import { listAudio } from '../db/audioRepo';
 import { estimateTotalSeconds } from '../domain/timeEstimator';
 import { formatDuration } from '../lib/format';
@@ -29,6 +30,15 @@ export default function Home() {
   async function handleDelete(id: string) {
     await deleteEvent(id);
     setConfirmId(null);
+    await reload();
+  }
+
+  /** 학년을 나눠 두 번 하거나 작년 행사를 다시 쓸 때. */
+  async function handleCopy(event: EventCeremony) {
+    const now = Date.now();
+    await putEvent({
+      ...event, id: newId('event'), title: `${event.title} (복사본)`, createdAt: now, updatedAt: now,
+    });
     await reload();
   }
 
@@ -65,6 +75,8 @@ export default function Home() {
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
               <Link to={`/event/${event.id}/edit`} className="text-accent">편집</Link>
               <Link to={`/event/${event.id}/preflight`} className="text-accent">진행</Link>
+              <Link to={`/event/${event.id}/print`} className="text-accent">인쇄</Link>
+              <button className="text-accent" onClick={() => void handleCopy(event)}>복제</button>
               <ShareButton event={event} />
               {confirmId === event.id ? (
                 <>

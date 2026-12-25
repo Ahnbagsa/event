@@ -111,5 +111,7 @@ export async function regenerateOne(
     deps,
   );
 
-  return applyScripts(event.segments, extractJson(result.text));
+  // 넣지 말라고 해도 앞뒤 순서까지 써서 보낼 때가 있다. 부탁한 순서만 받는다.
+  const written = applyScripts([event.segments[index]], extractJson(result.text))[0];
+  return event.segments.map((segment) => (segment.id === segmentId ? written : segment));
 }

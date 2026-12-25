@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioController } from './AudioController';
 import { mediaKindOf, type MediaKind } from '../media/mediaKind';
 import type { AudioAsset } from '../types';
@@ -7,14 +7,20 @@ export type PlayerStatus = 'idle' | 'ready' | 'playing' | 'paused' | 'fading' | 
 
 export function usePlayer(asset: AudioAsset | null) {
   const elementRef = useRef<HTMLMediaElement | null>(null);
+  // 렌더할 때가 아니라 요소를 만들 때 함께 만든다. 렌더에서 만들면 순서가 바뀐
+  // 직후(자동 재생이 도는 그 순간) 앞 순서의 요소를 붙들고 있다.
+  const controllerRef = useRef<AudioController | null>(null);
   const mountRef = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<PlayerStatus>('idle');
   const [currentTime, setCurrentTime] = useState(0);
   const [volume, setVolumeState] = useState(1);
+  /** 재생을 눌렀는데 소리가 나지 않았다. 행사 중에 모르고 지나가면 안 된다. */
+  const [failed, setFailed] = useState(false);
 
   const kind: MediaKind = asset === null ? 'audio' : mediaKindOf(asset.mimeType);
 
   useEffect(() => {
+    setFailed(false);
     if (asset === null) {
       elementRef.current = null;
       setStatus('idle');
@@ -39,6 +45,8 @@ export function usePlayer(asset: AudioAsset | null) {
     }
 
     elementRef.current = element;
+    const controller = new AudioController(element);
+    controllerRef.current = controller;
     // 화면이 이미 자리를 잡아 두었다면 새 요소를 그 자리에 넣는다.
     // (다음 순서로 넘어가 자료가 바뀌었을 때가 이 경우다)
     if (mountRef.current !== null) {
@@ -48,21 +56,34 @@ export function usePlayer(asset: AudioAsset | null) {
     setStatus('ready');
 
     return () => {
-      element.pause();
+      controller.pause();
       element.ontimeupdate = null;
       element.onended = null;
       element.remove();
       URL.revokeObjectURL(url);
       elementRef.current = null;
+      controllerRef.current = null;
     };
     // volume은 아래 setVolume에서 직접 반영하므로 의존성에 넣지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asset]);
 
-  const controller = useMemo(
-    () => (elementRef.current === null ? null : new AudioController(elementRef.current)),
-    [status === 'idle' ? null : elementRef.current],
-  );
+  async function start(action: (controller: AudioController) => Promise<void>) {
+    const controller = controllerRef.current;
+    if (controller === null) return;
+    try {
+      await action(controller);
+      if (controllerRef.current !== controller) return;
+      setFailed(false);
+      setStatus('playing');
+    } catch (caught) {
+      // 재생이 시작되기 전에 멈추거나 다음 순서로 넘어가면 AbortError가 난다. 고장이 아니다.
+      if (controllerRef.current !== controller) return;
+      if ((caught as { name?: unknown } | null)?.name === 'AbortError') return;
+      setFailed(true);
+      setStatus('ready');
+    }
+  }
 
   /**
    * 동영상 화면이 들어갈 자리를 알려 준다. <div ref={player.mount} /> 처럼 쓴다.
@@ -82,6 +103,7 @@ export function usePlayer(asset: AudioAsset | null) {
     currentTime,
     duration: asset?.durationSec ?? 0,
     volume,
+    failed,
     mount,
     /**
      * 동영상만 화면을 가득 채운다. 사회자는 폰으로 대본을 보고, 빔프로젝터에
@@ -108,25 +130,20 @@ export function usePlayer(asset: AudioAsset | null) {
       }
       return false;
     },
-    async play() {
-      if (controller === null) return;
-      await controller.play();
-      setStatus('playing');
-    },
+    play: () => start((controller) => controller.play()),
     pause() {
-      controller?.pause();
+      if (controllerRef.current === null) return;
+      controllerRef.current.pause();
       setStatus('paused');
     },
-    async restart() {
-      if (controller === null) return;
-      await controller.restart();
-      setStatus('playing');
-    },
+    restart: () => start((controller) => controller.restart()),
     async fadeOut(seconds: number) {
+      const controller = controllerRef.current;
       if (controller === null) return;
       setStatus('fading');
-      await controller.fadeOut(seconds);
-      setStatus('ready');
+      const completed = await controller.fadeOut(seconds);
+      // 줄이는 도중에 다시 재생했거나 다음 순서로 넘어갔으면 그쪽 상태를 덮지 않는다.
+      if (completed && controllerRef.current === controller) setStatus('ready');
     },
     setVolume(next: number) {
       setVolumeState(next);

@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { clearPlanDraft, loadPlanDraft } from './planDraft';
 import { createEventFromSeeds, type SegmentSeed } from '../../domain/templates';
 import { putEvent } from '../../db/eventRepo';
+import { getProfile } from '../../db/profileRepo';
+import { todayLocal } from '../../lib/format';
+import { withStandardScripts } from '../../domain/templates/standardScripts';
 import type { EventAudience, EventMode, EventTone, SegmentKind } from '../../types';
 
 const KINDS: { value: SegmentKind; label: string }[] = [
@@ -31,7 +34,7 @@ export default function OutlineReviewPage() {
   const navigate = useNavigate();
   const [seeds, setSeeds] = useState<SegmentSeed[] | null>(null);
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayLocal());
   const [place, setPlace] = useState('');
   const [mode, setMode] = useState<EventMode>('inPerson');
   const [audience, setAudience] = useState<EventAudience>('all');
@@ -82,7 +85,8 @@ export default function OutlineReviewPage() {
       tone,
       targetMinutes: null,
     });
-    await putEvent(event);
+    // 백지로 시작하지 않게 표준 멘트를 넣어 둔다. AI 키가 없어도 바로 고쳐 쓸 수 있다.
+    await putEvent(withStandardScripts(event, await getProfile()));
     clearPlanDraft();
     navigate(`/event/${event.id}/edit`);
   }

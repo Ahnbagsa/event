@@ -1,3 +1,4 @@
+import { guessRole } from '../audio/roles';
 import { generateText, type ClientDeps, type Part } from './client';
 import { extractJson } from './jsonParser';
 import { buildOutlineInstruction } from './prompts';
@@ -64,7 +65,7 @@ export function normalizeOutline(raw: unknown): OutlineResult {
       groupLabel: null,
       kind,
       script: '',
-      audioRole: null,
+      audioRole: kind === 'audio' || kind === 'timer' ? guessRole(name) : null,
       autoPlay: false,
       fadeOutSec: null,
       timerSec: kind === 'timer' ? 60 : null,
@@ -73,10 +74,12 @@ export function normalizeOutline(raw: unknown): OutlineResult {
     });
   }
 
+  const date = readString(source, 'date');
   return {
     detectedEventType: readString(source, 'detectedEventType'),
     title: readString(source, 'title'),
-    date: readString(source, 'date'),
+    // 날짜 칸은 2026-03-02 꼴만 받는다. 다른 꼴을 넣으면 빈칸으로 보인다.
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date : null,
     place: readString(source, 'place'),
     seeds,
   };

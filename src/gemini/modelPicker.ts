@@ -8,7 +8,11 @@ export type RawModel = {
   outputTokenLimit?: number;
 };
 
-const EXCLUDED_NAME_PARTS = ['embedding', 'aqa', 'imagen', 'veo', 'tts'];
+const EXCLUDED_NAME_PARTS = [
+  'embedding', 'aqa', 'imagen', 'veo', 'tts',
+  // 글이 아니라 그림·소리·로봇 조작을 다루는 모델. 점수만 보면 이쪽이 뽑힐 수 있다.
+  'image', 'audio', 'live', 'robotics', 'computer-use',
+];
 
 export function isUsableModel(model: RawModel): boolean {
   const lower = model.name.toLowerCase();
@@ -20,9 +24,10 @@ export function scoreModelName(name: string): number {
   const lower = name.toLowerCase();
   let score = 0;
 
-  const version = /(\d+)\.(\d+)/.exec(lower);
+  // gemini-3-flash처럼 소수점이 없는 이름도 있다.
+  const version = /gemini-(\d+)(?:\.(\d+))?/.exec(lower);
   if (version !== null) {
-    score += (Number(version[1]) + Number(version[2]) / 10) * 100;
+    score += (Number(version[1]) + Number(version[2] ?? 0) / 10) * 100;
   }
 
   if (lower.includes('flash')) score += 50;

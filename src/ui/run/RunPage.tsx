@@ -5,6 +5,8 @@ import { getEvent } from '../../db/eventRepo';
 import { listAudio } from '../../db/audioRepo';
 import { clearRunState, getRunState, saveRunState } from '../../db/runStateRepo';
 import { usePlayer } from '../../audio/usePlayer';
+import EventMissing from '../kit/EventMissing';
+import { estimateTotalSeconds } from '../../domain/timeEstimator';
 import { useWakeLock } from './useWakeLock';
 import { roleLabel } from '../../audio/roles';
 import { assetForSegment } from '../../audio/audioSource';
@@ -14,6 +16,7 @@ import type { AudioAsset, EventCeremony } from '../../types';
 export default function RunPage() {
   const { eventId = '' } = useParams();
   const [event, setEvent] = useState<EventCeremony | null>(null);
+  const [missing, setMissing] = useState(false);
   const [assets, setAssets] = useState<AudioAsset[]>([]);
   const [run, dispatch] = useReducer(runReducer, createRunModel(0));
   const [locked, setLocked] = useState(false);
@@ -23,6 +26,7 @@ export default function RunPage() {
   const [resumeIndex, setResumeIndex] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [timerOn, setTimerOn] = useState(false);
   const [showList, setShowList] = useState(false);
 
   useWakeLock(run.phase === 'running');
@@ -36,6 +40,7 @@ export default function RunPage() {
         getRunState(),
       ]);
       setEvent(loadedEvent);
+      setMissing(loadedEvent === null);
       setAssets(loadedAssets);
       if (loadedEvent !== null) {
         dispatch({ type: 'load', total: loadedEvent.segments.length });
@@ -52,9 +57,10 @@ export default function RunPage() {
   }, [eventId]);
 
   useEffect(() => {
+    if (run.phase === 'finished') return; // 끝난 뒤에도 총 소요 시간이 늘어나면 안 된다
     const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     return () => window.clearInterval(timer);
-  }, [startedAt]);
+  }, [startedAt, run.phase]);
 
   const segment = event?.segments[run.index] ?? null;
   const nextSegment = event?.segments[run.index + 1] ?? null;
@@ -68,16 +74,27 @@ export default function RunPage() {
 
   const player = usePlayer(asset);
 
-  // 순서가 바뀌면 타이머를 다시 세팅한다.
+  // 이 순서에 들어선 시각에 남은 순서들의 예상 시간을 더한 값.
+  const expectedEnd = useMemo(() => {
+    if (event === null) return '';
+    const seconds = estimateTotalSeconds(event.segments.slice(run.index), assets);
+    return new Date(Date.now() + seconds * 1000).toLocaleTimeString('ko-KR', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }, [event, run.index, assets]);
+
+  // 순서가 바뀌면 타이머를 다시 세팅한다. 저절로 흐르지는 않는다 — 사회자가
+  // "일동 묵념"까지 읽는 동안 묵념 시간이 줄어들기 때문이다.
   useEffect(() => {
     setRemaining(segment !== null && segment.kind === 'timer' ? segment.timerSec ?? 60 : null);
   }, [segment]);
 
   useEffect(() => {
-    if (remaining === null || remaining <= 0) return;
+    if (!timerOn || remaining === null || remaining <= 0) return;
     const timer = window.setTimeout(() => setRemaining(remaining - 1), 1000);
     return () => window.clearTimeout(timer);
-  }, [remaining]);
+  }, [remaining, timerOn]);
 
   useEffect(() => {
     // 재개를 물어보는 동안 저장하면 중단 위치가 0으로 지워진다.
@@ -99,24 +116,57 @@ export default function RunPage() {
     (action: 'next' | 'prev') => {
       if (locked) return;
       player.pause();
+      setTimerOn(false);
       dispatch({ type: action });
     },
     [locked, player],
   );
 
+  // 묵념은 묵념곡과 시간이 함께 간다. 재생을 누르면 시간도 흐른다.
+  const playSegment = useCallback(() => {
+    if (segment?.kind === 'timer') setTimerOn(true);
+    void player.play();
+  }, [segment, player]);
+
+  const restartSegment = useCallback(() => {
+    if (segment?.kind === 'timer') {
+      setRemaining(segment.timerSec ?? 60);
+      setTimerOn(true);
+    }
+    void player.restart();
+  }, [segment, player]);
+
+  // '바로 재생'을 켠 순서에 들어서면 재생한다. 이어서 진행할지 묻는 동안에는 기다린다.
+  useEffect(() => {
+    if (segment?.autoPlay !== true || asset === null || resumeIndex !== null) return;
+    restartSegment();
+    // player는 렌더마다 새 객체다. 넣으면 매번 처음부터 다시 재생한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segment, asset, resumeIndex]);
+
+  const pauseSegment = useCallback(() => {
+    setTimerOn(false);
+    player.pause();
+  }, [player]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'ArrowRight') go('next');
-      if (e.key === 'ArrowLeft') go('prev');
-      if (e.key === ' ') {
-        e.preventDefault();
-        void (player.status === 'playing' ? player.pause() : player.play());
-      }
+      // PageDown·PageUp은 발표용 리모컨이 보내는 키다. 꾹 누르고 있어도 한 번만 넘긴다.
+      const next = e.key === 'ArrowRight' || e.key === 'PageDown';
+      const prev = e.key === 'ArrowLeft' || e.key === 'PageUp';
+      if (!next && !prev && e.key !== ' ') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (next) go('next');
+      else if (prev) go('prev');
+      else if (player.status === 'playing' || timerOn) pauseSegment();
+      else playSegment();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, player]);
+  }, [go, player, timerOn, playSegment, pauseSegment]);
 
+  if (missing) return <EventMissing />;
   if (event === null) {
     return <main className="p-8 text-paper">행사를 불러오는 중입니다…</main>;
   }
@@ -158,6 +208,10 @@ export default function RunPage() {
         <h1 className="text-3xl font-bold">행사가 끝났습니다</h1>
         <p>총 소요 시간 {formatDuration(elapsed)}</p>
         <Link to="/" className="rounded-full bg-accent font-semibold px-4 py-2">홈으로</Link>
+        <button className="rounded-xl border border-white/20 px-4 py-2"
+                onClick={() => dispatch({ type: 'prev' })}>
+          마지막 순서로 돌아가기
+        </button>
       </main>
     );
   }
@@ -170,6 +224,7 @@ export default function RunPage() {
           {run.index + 1} / {event.segments.length}
         </span>
         <span>경과 {formatDuration(elapsed)}</span>
+        <span data-testid="expected-end">예상 종료 {expectedEnd}</span>
         <button className="rounded-xl border border-white/20 px-2"
                 onClick={() => setLocked(!locked)}>
           {locked ? '잠금 해제' : '화면 잠금'}
@@ -187,8 +242,13 @@ export default function RunPage() {
           {event.segments.map((entry, index) => (
             <li key={entry.id}>
               <button
-                className={`w-full px-2 py-1 text-left ${index === run.index ? 'bg-white/10' : ''}`}
+                className={`w-full px-2 py-1 text-left disabled:opacity-40 ${index === run.index ? 'bg-white/10' : ''}`}
+                disabled={locked}
                 onClick={() => {
+                  if (index !== run.index) {
+                    player.pause();
+                    setTimerOn(false);
+                  }
                   dispatch({ type: 'jump', index });
                   setShowList(false);
                 }}
@@ -215,6 +275,23 @@ export default function RunPage() {
             {remaining === 0 ? '묵념을 끝내 주세요' : formatDuration(remaining)}
           </p>
         )}
+        {remaining !== null && (
+          <div className="mt-3 flex gap-3">
+            {remaining > 0 && (
+              <button className="min-h-11 rounded-xl border border-white/20 px-3"
+                      onClick={() => setTimerOn(!timerOn)}>
+                {timerOn ? '시간 멈추기' : '시간 재기 시작'}
+              </button>
+            )}
+            <button className="min-h-11 rounded-xl border border-white/20 px-3"
+                    onClick={() => {
+                      setTimerOn(false);
+                      setRemaining(segment?.timerSec ?? 60);
+                    }}>
+              시간 되돌리기
+            </button>
+          </div>
+        )}
       </section>
 
       {segment?.audioRole !== null && segment !== null && (
@@ -228,13 +305,13 @@ export default function RunPage() {
             ) : (
               <>
                 <button className="min-h-11 rounded-full bg-accent font-semibold px-3"
-                        onClick={() => void player.play()}>재생</button>
+                        onClick={playSegment}>재생</button>
                 <button className="min-h-11 rounded-xl border border-white/20 px-3"
-                        onClick={() => player.pause()}>일시정지</button>
+                        onClick={pauseSegment}>일시정지</button>
                 <button className="min-h-11 rounded-xl border border-white/20 px-3"
-                        onClick={() => void player.restart()}>처음부터</button>
+                        onClick={restartSegment}>처음부터</button>
                 <button className="min-h-11 rounded-xl border border-white/20 px-3"
-                        onClick={() => void player.fadeOut(3)}>페이드아웃</button>
+                        onClick={() => void player.fadeOut(segment.fadeOutSec ?? 3)}>페이드아웃</button>
                 {player.kind === 'video' && (
                   <button className="min-h-11 rounded-xl border border-white/20 px-3"
                           onClick={() => void player.enterFullscreen()}>크게 보기</button>
@@ -245,6 +322,13 @@ export default function RunPage() {
               </>
             )}
           </div>
+
+          {player.failed && (
+            <p role="alert" className="mt-2 text-danger-soft">
+              소리가 나지 않았습니다. <strong>재생</strong>을 다시 눌러 주세요. 그래도 안 되면 설정에서
+              음원 파일을 확인해 주세요.
+            </p>
+          )}
 
           {/* 평소에는 대본이 주인공이라 영상을 작게 둔다. 빔프로젝터로 내보낼
               때만 '크게 보기'로 영상만 화면을 채운다. 사회자가 폰으로 대본을

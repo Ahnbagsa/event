@@ -4,7 +4,7 @@ import {
   type BlankHit,
   type MalformedHit,
 } from './blanks';
-import { assetForSegment } from '../audio/audioSource';
+import { assetForSegment, pickedSourceId, sourceIdOf } from '../audio/audioSource';
 import type { AudioAsset, AudioRole, EventCeremony } from '../types';
 
 export function requiredAudioRoles(event: EventCeremony): AudioRole[] {
@@ -21,6 +21,8 @@ export type PreflightResult = {
   blanks: BlankHit[];
   malformed: MalformedHit[];
   missingAudioRoles: AudioRole[];
+  /** 막지는 않지만 시작하기 전에 알아야 하는 것. */
+  warnings: string[];
   ok: boolean;
 };
 
@@ -46,10 +48,25 @@ export function checkReadiness(
     if (assetForSegment(assets, segment) === null) missingAudioRoles.push(segment.audioRole);
   }
 
+  const warnings: string[] = [];
+  for (const segment of event.segments) {
+    if (segment.script.trim() === '') warnings.push(`${segment.name} — 사회자 멘트가 비어 있습니다`);
+    if (segment.kind === 'audio' && segment.audioRole === null) {
+      warnings.push(`${segment.name} — 음원을 트는 순서인데 연결된 음원이 없습니다`);
+    }
+    const wanted = pickedSourceId(segment);
+    const playing = assetForSegment(assets, segment);
+    if (wanted !== null && playing !== null && sourceIdOf(playing) !== wanted) {
+      warnings.push(`${segment.name} — 고르신 음원이 이 기기에 없어 「${playing.label}」이(가) 나옵니다`);
+    }
+  }
+
   return {
     blanks,
     malformed,
     missingAudioRoles,
-    ok: blanks.length === 0 && malformed.length === 0 && missingAudioRoles.length === 0,
+    warnings,
+    ok:
+      event.segments.length > 0 && blanks.length === 0 && malformed.length === 0 && missingAudioRoles.length === 0,
   };
 }

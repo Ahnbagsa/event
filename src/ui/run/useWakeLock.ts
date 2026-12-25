@@ -17,7 +17,10 @@ export function useWakeLock(active: boolean): { supported: boolean } {
 
     async function acquire() {
       try {
-        sentinel = await wakeLock!.request('screen');
+        const acquired = await wakeLock!.request('screen');
+        // 허락을 기다리는 사이 화면을 떠났으면 바로 놓아준다. 안 그러면 아무도 놓지 못한다.
+        if (released) void acquired.release();
+        else sentinel = acquired;
       } catch {
         // 사용자가 거부했거나 배터리 절약 모드다. 화면이 꺼질 수 있을 뿐 진행에는 지장이 없다.
       }

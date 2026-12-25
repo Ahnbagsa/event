@@ -110,3 +110,13 @@ describe('pickModels', () => {
     expect(picked[0].outputTokenLimit).toBe(0);
   });
 });
+
+describe('새 이름 규칙', () => {
+  it('그림 모델을 빼고, 소수점 없는 최신 판을 고른다', () => {
+    const picked = pickModels(
+      ['gemini-2.5-flash', 'gemini-3-flash', 'gemini-3.1-flash-image', 'gemma-3-27b-it'].map((n) => raw(`models/${n}`)),
+    );
+    expect(picked[0].name).toBe('models/gemini-3-flash');
+    expect(picked.map((m) => m.name)).not.toContain('models/gemini-3.1-flash-image');
+  });
+});
